@@ -6,6 +6,7 @@ import cl.duoc.barriodigital.requests.entity.EstadoTramite;
 import cl.duoc.barriodigital.requests.entity.Tramite;
 import cl.duoc.barriodigital.requests.exception.EstadoInvalidoException;
 import cl.duoc.barriodigital.requests.exception.TramiteNoEncontradoException;
+import cl.duoc.barriodigital.requests.messaging.KafkaEventPublisher;
 import cl.duoc.barriodigital.requests.messaging.NotificacionPublisher;
 import cl.duoc.barriodigital.requests.repository.TramiteRepository;
 import org.springframework.stereotype.Service;
@@ -19,10 +20,13 @@ public class TramiteService {
 
 	private final TramiteRepository tramiteRepository;
 	private final NotificacionPublisher notificacionPublisher;
+	private final KafkaEventPublisher kafkaEventPublisher;
 
-	public TramiteService(TramiteRepository tramiteRepository, NotificacionPublisher notificacionPublisher) {
+	public TramiteService(TramiteRepository tramiteRepository, NotificacionPublisher notificacionPublisher,
+			KafkaEventPublisher kafkaEventPublisher) {
 		this.tramiteRepository = tramiteRepository;
 		this.notificacionPublisher = notificacionPublisher;
+		this.kafkaEventPublisher = kafkaEventPublisher;
 	}
 
 	// Si viene vecinoId filtra por ese vecino; si no, devuelve todos.
@@ -47,12 +51,14 @@ public class TramiteService {
 		);
 		tramite = tramiteRepository.save(tramite);
 		notificacionPublisher.publicarIngreso(tramite);
+		kafkaEventPublisher.publicarIngreso(tramite);
 		return tramite;
 	}
 
 	// Valida que la transición sea permitida antes de guardar el cambio.
 	public Tramite cambiarEstado(Long id, TramiteEstadoRequest request) {
 		Tramite tramite = obtener(id);
+		EstadoTramite estadoAnterior = tramite.getEstado();
 		EstadoTramite nuevoEstado = parsearEstado(request.estado());
 
 		if (!tramite.getEstado().puedeTransicionarA(nuevoEstado)) {
@@ -76,6 +82,7 @@ public class TramiteService {
 		} else if (nuevoEstado == EstadoTramite.RESUELTO || nuevoEstado == EstadoTramite.RECHAZADO) {
 			notificacionPublisher.publicarResolucion(tramite);
 		}
+		kafkaEventPublisher.publicarCambioEstado(tramite, estadoAnterior);
 
 		return tramite;
 	}
