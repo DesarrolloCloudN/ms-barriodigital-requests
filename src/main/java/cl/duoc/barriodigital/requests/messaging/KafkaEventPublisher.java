@@ -28,8 +28,16 @@ public class KafkaEventPublisher {
 
 	// Al ingresar un trámite: evento de negocio + evento de auditoría de su creación.
 	public void publicarIngreso(Tramite tramite) {
-		publicarEvento(KafkaNames.EVENTO_TRAMITE_INGRESADO, tramite, null);
+		String tipoEvento = esDemoDeEventoInvalido(tramite)
+				? KafkaNames.EVENTO_INVALIDO_DEMO
+				: KafkaNames.EVENTO_TRAMITE_INGRESADO;
+		publicarEvento(tipoEvento, tramite, null);
 		publicarAuditoria(KafkaNames.AUDITORIA_CREACION, tramite, null);
+	}
+
+	private boolean esDemoDeEventoInvalido(Tramite tramite) {
+		return tramite.getDescripcion() != null
+				&& tramite.getDescripcion().contains(KafkaNames.MARCA_EVENTO_INVALIDO_DEMO);
 	}
 
 	// En cada cambio de estado: evento de negocio con el nuevo estado + evento de auditoría
