@@ -32,9 +32,9 @@ public class TramiteService {
 	// Si viene vecinoId filtra por ese vecino; si no, devuelve todos.
 	public List<Tramite> listar(String vecinoId) {
 		if (vecinoId != null && !vecinoId.isBlank()) {
-			return tramiteRepository.findByVecinoId(vecinoId);
+			return tramiteRepository.findByVecinoIdOrderByFechaIngresoDesc(vecinoId);
 		}
-		return tramiteRepository.findAll();
+		return tramiteRepository.findAllByOrderByFechaIngresoDesc();
 	}
 
 	public Tramite obtener(Long id) {
